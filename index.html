@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mensajes Rápidos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #111827;
+      color: #f3f4f6;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+    .contenedor {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 6px; }
+    .subtitulo { color: #9ca3af; font-size: 0.95rem; margin-bottom: 20px; }
+    .formulario {
+      background: #1f2937;
+      padding: 16px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #111827;
+      color: #f3f4f6;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 80px; }
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-guardar { background: #3b82f6; color: #fff; }
+    .btn-guardar:hover { background: #2563eb; }
+    .tarjeta {
+      background: #1f2937;
+      padding: 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      border: 1px solid #374151;
+    }
+    .tarjeta h2 { font-size: 1rem; margin-bottom: 6px; color: #93c5fd; }
+    .tarjeta p {
+      white-space: pre-wrap;
+      line-height: 1.45;
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+    }
+    .acciones { display: flex; gap: 8px; }
+    .btn-copiar { background: #10b981; color: #052e16; }
+    .btn-eliminar { background: #ef4444; color: #fff; }
+    .vacio { text-align: center; color: #9ca3af; padding: 24px 0; }
+  </style>
+</head>
+<body>
+  <main class="contenedor">
+    <h1>Mensajes Rápidos</h1>
+    <p class="subtitulo">Guarda, organiza y copia tus mensajes o plantillas frecuentes desde el navegador.</p>
+
+    <form class="formulario" id="form-mensaje">
+      <input type="text" id="titulo" placeholder="Título (opcional, ej. Saludo rápido)" maxlength="80">
+      <textarea id="texto" placeholder="Escribe tu mensaje aquí..." required maxlength="2000"></textarea>
+      <button type="submit" class="btn-guardar">Guardar mensaje</button>
+    </form>
+
+    <section id="lista-mensajes"></section>
+  </main>
+
+  <script>
+    const CLAVE_STORAGE = "mensajes_rapidos_v1";
+    const form = document.getElementById("form-mensaje");
+    const inputTitulo = document.getElementById("titulo");
+    const inputTexto = document.getElementById("texto");
+    const lista = document.getElementById("lista-mensajes");
+
+    function cargarMensajes() {
+      try {
+        const datos = JSON.parse(localStorage.getItem(CLAVE_STORAGE));
+        return Array.isArray(datos) ? datos : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function guardarMensajes(mensajes) {
+      localStorage.setItem(CLAVE_STORAGE, JSON.stringify(mensajes));
+    }
+
+    function renderizar() {
+      const mensajes = cargarMensajes();
+      lista.textContent = "";
+
+      if (mensajes.length === 0) {
+        const vacio = document.createElement("p");
+        vacio.className = "vacio";
+        vacio.textContent = "Aún no tienes mensajes guardados.";
+        lista.appendChild(vacio);
+        return;
+      }
+
+      mensajes.forEach((msg) => {
+        const tarjeta = document.createElement("article");
+        tarjeta.className = "tarjeta";
+
+        if (msg.titulo) {
+          const h2 = document.createElement("h2");
+          h2.textContent = msg.titulo;
+          tarjeta.appendChild(h2);
+        }
+
+        const p = document.createElement("p");
+        p.textContent = msg.texto;
+        tarjeta.appendChild(p);
+
+        const acciones = document.createElement("div");
+        acciones.className = "acciones";
+
+        const btnCopiar = document.createElement("button");
+        btnCopiar.type = "button";
+        btnCopiar.className = "btn-copiar";
+        btnCopiar.textContent = "Copiar";
+        btnCopiar.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(msg.texto);
+          } catch {
+            const temp = document.createElement("textarea");
+            temp.value = msg.texto;
+            temp.setAttribute("readonly", "");
+            temp.style.position = "fixed";
+            temp.style.opacity = "0";
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand("copy");
+            document.body.removeChild(temp);
+          }
+          btnCopiar.textContent = "¡Copiado!";
+          setTimeout(() => { btnCopiar.textContent = "Copiar"; }, 1200);
+        });
+
+        const btnEliminar = document.createElement("button");
+        btnEliminar.type = "button";
+        btnEliminar.className = "btn-eliminar";
+        btnEliminar.textContent = "Eliminar";
+        btnEliminar.addEventListener("click", () => {
+          const actualizados = cargarMensajes().filter((item) => item.id !== msg.id);
+          guardarMensajes(actualizados);
+          renderizar();
+        });
+
+        acciones.append(btnCopiar, btnEliminar);
+        tarjeta.appendChild(acciones);
+        lista.appendChild(tarjeta);
+      });
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const texto = inputTexto.value.trim();
+      if (!texto) return;
+
+      const mensajes = cargarMensajes();
+      mensajes.unshift({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        titulo: inputTitulo.value.trim(),
+        texto
+      });
+
+      guardarMensajes(mensajes);
+      inputTitulo.value = "";
+      inputTexto.value = "";
+      renderizar();
+    });
+
+    renderizar();
+  </script>
+</body>
+</html>
